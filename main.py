@@ -1,102 +1,100 @@
-import os, threading
-import tkinter as tk
-from tkinter import filedialog, simpledialog
-from tkinter import ttk, messagebox
-import requests
-from PIL import Image, ImageTk
-
-class AppFiltros:
-    def __init__(self, root):
-        self.root = root
-        self.root.title("Filtros em imagem")
-        self.root.geometry("700x520")
-
-        self.imagem_original = None
+import os
+import sys
+from filtros import (
+    EscalaCinza,
+    PretoBranco,
+    Cartoon,
+    FotoNegativa,
+    Contorno,
+    Blurred,
+)
+class NaoDeveSerVazioError(Exception):
+    pass
+class App:
+    def __init__(self):
         self.imagem_atual = None
-        self.imagem_tk = None
+        self.caminho_atual = None
 
-        # Criação dos 3 Frames principais
-        self.tela_inicial = tk.Frame(root)
-        self.tela_carregamento = tk.Frame(root)
-        self.tela_filtros = tk.Frame(root)
-
-        self.montar_tela_inicial()
-        self.montar_tela_carregamento()
-        self.montar_tela_filtros()
-
-        self.mostrar_tela(self.tela_inicial)
-
-
-    def escolher_imagem(self):
-        caminho = filedialog.askopenfilename(
-            title="Escolha uma imagem",
-            filetypes=[("Imagens", "*.png *.jpg *.jpeg"), ("Todos os arquivos", "*.*")]
-        )
-        # se cancelou ou não selecionou nada
-        if not caminho:
-            self.mostrar_tela(self.tela_inicial, "Nada foi selecionado. Tente novamente")
+    def escolher_e_aplicar_filtro(self):
+        if self.imagem_atual is None:
+            print("Erro: Nenhuma imagem carregada! Use a opção 1 primeiro.")
             return
-        try:
-            img = Image.open(caminho)
-            img.verify() # valida se o arquivo não está corrompido
-            img = Image.open(caminho) # reabre após o verify()
-            self.abrir_editor(img)
-        except Exception:
-            self.mostrar_tela(self.tela_inicial, "O arquivo selecionado possui problema(s).")
+        opcoes = {
+            "1": ("Escala de Cinza", EscalaCinza()),
+            "2": ("Preto e Branco", PretoBranco()),
+            "3": ("Cartoon", Cartoon()),
+            "4": ("Foto Negativa", FotoNegativa()),
+            "5": ("Contorno", Contorno()),
+            "6": ("Blurred", Blurred()),
+        }
 
-    def mostrar_tela(self, tela_destino, msg_erro=""):
-        for tela in (self.tela_inicial, self.tela_carregamento, self.tela_filtros):
-            tela.pack_forget()
-        
-        # Atualiza o aviso de erro na tela inicial caso tenha ocorrido falha
-        if tela_destino == self.tela_inicial:
-            self.label_erro.config(text=msg_erro)
+        print("\n--- Escolha o filtro ---")
+        for chave, (nome, _) in opcoes.items():
+            print(f"{chave}. {nome}")
 
-        tela_destino.pack(fill="both", expand=True)
+        escolha = input("Digite o número do filtro: ").strip()
 
-    # tela 1 ---
-    def montar_tela_inicial(self):
-        container = tk.Frame(self.tela_inicial)
-        container.pack(expand=True, fill="x", padx=160)
+        if escolha not in opcoes:
+            print("Opção de filtro inválida.")
+            return
 
-        # mensagem de erro invisível até algo dar errado
-        self.label_erro = tk.Label(container, text="", fg="red", font=("Arial", 10, "bold"), wraplength=350)
-        self.label_erro.pack(pady=(0, 15))
+        nome_filtro, filtro_obj = opcoes[escolha]
+        imagem_filtrada = filtro_obj.aplicar(self.imagem_atual)
 
-        tk.Button(container, text="Selecionar imagem", height=2, command=self.escolher_imagem).pack(fill="x", pady=5)
-        tk.Label(container, text="Formatos aceitos: .png e .jpg", fg="gray", font=("Arial", 8)).pack(pady=(0, 10))
+        nome_saida = f"resultado_{nome_filtro.lower().replace(' ', '_')}.png"
+        imagem_filtrada.save(nome_saida)
+        print(f"Filtro '{nome_filtro}' aplicado e salvo como '{nome_saida}'!")
 
-        tk.Button(container, text="Inserir link", height=2, command=self.acao_inserir_link).pack(fill="x", pady=5)
-        tk.Button(container, text="Fechar programa", height=2, command=self.root.destroy).pack(fill="x", pady=5)
-
-    #
-    def montar_tela_carregamento(self):
-        container = tk.Frame(self.tela_carregamento)
-        container.pack(expand=True, fill="x", padx=120)
-
-        self.label_progresso = tk.Label(container, text="0% concluído...", font=("Arial", 11))
-        self.label_progresso.pack(pady=(0, 10))
-
-        self.barra = ttk.Progressbar(container, mode="determinate", maximum=100)
-        self.barra.pack(fill="x", ipady=8)
-
-    def montar_tela_filtros(self):
+    def listar_imagens_diretorio(self):
         pass
+    def mostrar_opcoes(self):
+        print("\n" + "=" * 30)
+        print("OPÇÕES")
+        print("=" * 30)
+        print("1 - Informar o caminho da imagem (local ou URL)")
+        print("2 - Escolher o filtro a ser aplicado")
+        print("3 - Listar arquivos de imagens do diretório corrente")
+        print("4 - SAIR")
 
-    def acao_inserir_link(self):
-        url = simpledialog.askstring("Inserir link", "Cole o link da imagem:")
-        # Se clicou em Cancelar ou deixou vazio, volta com erro
-        if not url:
-            self.mostrar_tela(self.tela_inicial, "Nenhum link foi inserido.")
-            return
-        #TODO:tratar erros.
-        self.mostrar_tela(self.tela_carregamento)
+    def ler_opcao_menu(self):
+        while True:
+            try:
+                entrada = input("\nQual das opções? ").strip()
+                if not entrada:
+                    raise NaoDeveSerVazioError("Erro: Insira algo como opção. Tente novamente.")
+                return int(entrada)
+            except NaoDeveSerVazioError as e:
+                print(e)
+            except ValueError:
+                print("Erro: Somente deve ser um número! Tente novamente.")
 
-    def abrir_editor(self, img):
-        print("Imagem carregada com sucesso! Tamanho:", img.size)
+    def main(self):
+        while True:
+            self.mostrar_opcoes()
+            menu = self.ler_opcao_menu()
+
+            match menu:
+                case 1:
+                    caminho = input("Insira o caminho local ou URL da imagem: ").strip()
+                    if caminho.startswith(("http://", "https://")):
+                        pass
+                        #chamar classe Download aqui
+                        # self.imagem_atual = Download(caminho).baixar()
+                    else:
+                        pass
+                        #chama classe Imagem aqui
+                        # self.imagem_atual = Imagem(caminho).carregar()
+                case 2:
+                    self.escolher_e_aplicar_filtro()
+                case 3:
+                    self.listar_imagens_diretorio()
+                case 4:
+                    print("Encerrando o programa...")
+                    sys.exit()
+                case _:
+                    print("Opção inexistente! Escolha entre 1 e 4.")
 
 
-# --- INICIALIZAÇÃO DO PROGRAMA ---
-root = tk.Tk()
-app = AppFiltros(root) 
-root.mainloop()
+if __name__ == "__main__":
+    app = App()
+    app.main()
