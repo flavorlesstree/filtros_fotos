@@ -8,12 +8,15 @@ from filtros import (
     Contorno,
     Blurred,
 )
+from Download import Download
+
 class NaoDeveSerVazioError(Exception):
     pass
 class App:
     def __init__(self):
         self.imagem_atual = None
         self.caminho_atual = None
+        self.downloader = Download("Imagens")
 
     def escolher_e_aplicar_filtro(self):
         if self.imagem_atual is None:
@@ -70,31 +73,34 @@ class App:
 
     def main(self):
         while True:
-            self.mostrar_opcoes()
-            menu = self.ler_opcao_menu()
+            try:
+                self.mostrar_opcoes()
+                menu = self.ler_opcao_menu()
 
-            match menu:
-                case 1:
-                    caminho = input("Insira o caminho local ou URL da imagem: ").strip()
-                    if caminho.startswith(("http://", "https://")):
-                        pass
-                        #chamar classe Download aqui
-                        # self.imagem_atual = Download(caminho).baixar()
-                    else:
-                        pass
-                        #chama classe Imagem aqui
-                        # self.imagem_atual = Imagem(caminho).carregar()
-                case 2:
-                    self.escolher_e_aplicar_filtro()
-                case 3:
-                    self.listar_imagens_diretorio()
-                case 4:
-                    print("Encerrando o programa...")
-                    sys.exit()
-                case _:
-                    print("Opção inexistente! Escolha entre 1 e 4.")
+                match menu:
+                    case 1:
+                        caminho = input("Insira o caminho local ou URL da imagem: ").strip()
+                        if caminho.startswith(("http://", "https://")):
+                            onde_salvou = self.downloader.baixar(caminho)
+                            #chama classe Imagem aqui
+                            # self.imagem_atual = Imagem(onde_salvou).carregar()
+                        else:
+                            pass
+                            #chama classe Imagem aqui
+                            # self.imagem_atual = Imagem(caminho).carregar()
+                    case 2:
+                        self.escolher_e_aplicar_filtro()
+                    case 3:
+                        self.listar_imagens_diretorio()
+                    case 4:
+                        print("Encerrando o programa...")
+                        sys.exit()
+                    case _:
+                        print("Opção inexistente! Escolha entre 1 e 4.")
 
-
+            except ValueError as e:
+                print(e)
+                
 if __name__ == "__main__":
     app = App()
     app.main()
