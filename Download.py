@@ -26,12 +26,12 @@ class Download:
 
         #verifica se é imagem e a extensao
         tipo = res.headers.get("Content-type", "")
-
+        
         if not tipo.startswith("image/"):
             raise ValueError(f"Conteúdo inesperado: {tipo}")
 
         extensao = mimetypes.guess_extension(tipo.split(";")[0])
-            
+        
         if extensao != ".jpg" and extensao != ".png" or extensao is None:
             raise ValueError(f"O tipo da imagem deve ser apenas .jpg ou .png")
         
