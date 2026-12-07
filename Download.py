@@ -31,19 +31,17 @@ class Download:
         if not tipo.startswith("image/"):
             raise ValueError(f"Conteúdo inesperado: {tipo}")
 
-        extensao = mimetypes.guess_extension(tipo.split(";")[0])
-        
+        extensao = mimetypes.guess_extension(tipo.split(";")[0], True)
+
         if extensao != ".jpg" and extensao != ".png" or extensao is None:
             raise ValueError(f"O tipo da imagem deve ser apenas .jpg ou .png")
         
         if nome is None:
             caminho = urlparse(URL).path 
             nome = Path(unquote(caminho)).name  # Decodifica %20, acentos etc.
+            nome = Path(nome).stem
 
-        caminho = str(pasta) + '/' +  nome
-
-        if not nome.endswith((".jpg", ".png")):
-            caminho += extensao
+        caminho = str(pasta) + '/' + nome + extensao
 
         with open(caminho, "wb") as f:
             f.write(res.content)
