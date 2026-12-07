@@ -2,6 +2,7 @@ import requests
 import mimetypes
 from pathlib import Path
 from urllib.parse import unquote, urlparse
+import os
 
 class Download:
     def __init__(self, pasta="Imagens"):
@@ -40,6 +41,10 @@ class Download:
             nome = Path(unquote(caminho)).name  # Decodifica %20, acentos etc.
 
         caminho = str(pasta) + '/' +  nome
+
+        if not nome.endswith((".jpg", ".png")):
+            caminho += extensao
+
         with open(caminho, "wb") as f:
             f.write(res.content)
 
