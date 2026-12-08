@@ -15,19 +15,18 @@ from filtros import (
     PretoBranco,
 )
 
-
 class NaoDeveSerVazioError(Exception):
-    pass
+    def __init__(self, mensagem):
+        super().__init__(mensagem)
 
-
-class Principal:
+class App:
     EXTENSOES_VALIDAS = {".jpg", ".png"}
 
     def __init__(self):
         self.imagem_atual = None
         self.caminho_atual = None
-        # Salva diretamente no diretório corrente conforme o enunciado
-        self.downloader = Download(".")
+        #salva diretamente no diretório corrente
+        self.downloader = Download("Imagens/")
 
     def _montar_filtros(self):
         return {
@@ -172,15 +171,18 @@ class Principal:
                 OSError,
             ) as e:
                 print(e)
+
             except (KeyboardInterrupt, EOFError):
                 print("\nPrograma encerrado.")
                 sys.exit(0)
 
-
-App = Principal
+            except Exception as e:
+                print(f"Erro inesperado: {e}")
+                print("\nPrograma encerrado.")
+                sys.exit(0)
 
 
 if __name__ == "__main__":
-    app = Principal()
+    app = App()
     app.main()
         

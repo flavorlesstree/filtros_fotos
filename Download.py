@@ -1,49 +1,73 @@
-import requests
-import mimetypes
 from pathlib import Path
 from urllib.parse import unquote, urlparse
-import os
+import mimetypes
+import re
+import requests
+
 
 class Download:
-    def __init__(self, pasta="Imagens"):
-        self.pasta = Path(pasta)
+    EXTENSOES_PERMITIDAS = {".jpg", ".png"}
 
-    def baixar(self, URL: str, nome = None, pasta_path=None):
-        headers = {
-            "User-Agent": "Mozilla/5.0"
-        }
+    def __init__(self, pasta="Imagens", timeout=30):
+        self.pasta = Path(pasta)
+        self.timeout = timeout
+
+    def validar_url(self, url):
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError("A URL não pode ser vazia.")
         
-        if pasta_path is None:
-            pasta = self.pasta
-        else:
-            pasta = Path(pasta_path)
-        
-        #cria a pasta caso nao exista
+        parsed = urlparse(url.strip())
+
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError(f"URL inválida: {url}")
+
+    def sanitizar_nome(self, nome):
+        limpo = re.sub(r'[\\/:*?"<>|]+', "_", nome).strip(" .")
+        if not limpo:
+            raise ValueError("Não foi possível determinar um nome de arquivo válido.")
+        return limpo
+
+    def resolver_extensao(self, content_type):
+        mime = content_type.split(";")[0].strip().lower()
+        if not mime.startswith("image/"):
+            raise ValueError(f"Conteúdo inesperado (Content-Type): {content_type!r}")
+
+        extensao = mimetypes.guess_extension(mime, strict=True)
+        if extensao == ".jpe":
+            extensao = ".jpg"
+
+        if extensao not in self.EXTENSOES_PERMITIDAS:
+            raise ValueError(f"Tipo de imagem não permitido ({extensao}): use apenas .jpg ou .png.")
+
+        return extensao
+
+    def resolver_nome(self, url, nome):
+        if nome is not None:
+            return self.sanitizar_nome(str(nome))
+
+        bruto = Path(unquote(urlparse(url).path)).stem
+        return self.sanitizar_nome(bruto)
+
+    def baixar(self, URL, nome=None, pasta_path=None, sobrescrever=True):
+        self.validar_url(URL)
+        nome_arquivo = self.resolver_nome(URL, nome)
+
+        pasta = self.pasta if pasta_path is None else Path(pasta_path)
         pasta.mkdir(parents=True, exist_ok=True)
 
-        #baixar a imagem
-        res = requests.get(URL, headers=headers, timeout=30)
+        res = requests.get(URL, headers={"User-Agent": "Mozilla/5.0"}, timeout=self.timeout)
         res.raise_for_status()
 
-        #verifica se é imagem e a extensao
-        tipo = res.headers.get("Content-type", "")
-        
-        if not tipo.startswith("image/"):
-            raise ValueError(f"Conteúdo inesperado: {tipo}")
+        if not res.content:
+            raise ValueError("Resposta vazia ao baixar a imagem.")
 
-        extensao = mimetypes.guess_extension(tipo.split(";")[0], True)
+        extensao = self.resolver_extensao(res.headers.get("Content-Type", ""))
+        destino = pasta / f"{nome_arquivo}{extensao}"
 
-        if extensao != ".jpg" and extensao != ".png" or extensao is None:
-            raise ValueError(f"O tipo da imagem deve ser apenas .jpg ou .png")
-        
-        if nome is None:
-            caminho = urlparse(URL).path 
-            nome = Path(unquote(caminho)).name  # Decodifica %20, acentos etc.
-            nome = Path(nome).stem
+        if not sobrescrever and destino.exists():
+            raise FileExistsError(f"O arquivo já existe: {destino}")
 
-        caminho = str(pasta) + '/' + nome + extensao
-
-        with open(caminho, "wb") as f:
+        with open(destino, "wb") as f:
             f.write(res.content)
 
-        return caminho
+        return destino
