@@ -26,7 +26,7 @@ class App:
         self.imagem_atual = None
         self.caminho_atual = None
         #salva diretamente no diretório corrente
-        self.downloader = Download("Imagens/")
+        self.downloader = Download(".")
 
     def _montar_filtros(self):
         return {
